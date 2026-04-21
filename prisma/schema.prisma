@@ -1,0 +1,536 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  moduleFormat    = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Role {
+  id        Int     @id @default(autoincrement())
+  role_name String  @unique @db.VarChar(50)
+
+  users     User[]
+
+  @@map("roles")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  username      String    @unique @db.VarChar(50)
+  password String    @db.VarChar(255)
+  fullname      String    @db.VarChar(100)
+  phone         String    @unique @db.VarChar(15)
+  email         String    @unique @db.VarChar(255)
+  specialization String?  @db.VarChar(100)
+  role_id       Int
+  is_active     Boolean   @default(true)
+  last_login    DateTime?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime?  
+  deleted_at    DateTime? 
+
+  role                    Role             @relation(fields: [role_id], references: [id])
+  repair_orders_created   RepairOrder[]    @relation("Receptionist")
+  repair_orders_assigned  RepairOrder[]    @relation("Technician")
+  appointments_requested  Appointment[]    @relation("RequestedTechnician")
+  stock_entries           StockEntry[]
+
+  @@map("users")
+}
+
+
+model Customer {
+  id            Int       @id @default(autoincrement())
+  phone         String    @unique @db.VarChar(15)
+  customer_name String    @db.VarChar(100)
+  address       String?   @db.Text
+  total_spent   Decimal   @default(0) @db.Decimal(15, 2)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime?  
+  deleted_at    DateTime?  
+  vehicles      Vehicle[]
+  appointments  Appointment[]
+  repair_orders RepairOrder[]
+  reviews       Review[]
+  @@map("customers")
+}
+
+
+model Vehicle {
+  id            Int       @id @default(autoincrement())
+  license_plate String    @unique @db.VarChar(20)
+  brand         String    @db.VarChar(50)
+  vehicle_type  VehicleType
+  model         String?   @db.VarChar(100)
+  current_km    Int?
+  customer_id   Int
+  created_at    DateTime  @default(now())
+  updated_at    DateTime?  
+  deleted_at    DateTime? 
+  customer      Customer    @relation(fields: [customer_id], references: [id])
+  appointments  Appointment[]
+  repair_orders RepairOrder[]
+
+  @@map("vehicles")
+}
+
+enum VehicleType {
+  XE_SO     
+  XE_TAY_GA   
+  PKL         
+
+  @@map("vehicle_type")
+}
+
+model Appointment {
+  id               Int               @id @default(autoincrement())
+  appointment_time DateTime
+  status           AppointmentStatus @default(PENDING)
+  symptom_note     String?           @db.Text 
+  customer_id      Int
+  vehicle_id       Int?
+  technician_id    Int?            
+  created_at       DateTime          @default(now())
+  updated_at       DateTime          @updatedAt
+deleted_at        DateTime?
+  customer         Customer          @relation(fields: [customer_id], references: [id])
+  vehicle          Vehicle?          @relation(fields: [vehicle_id], references: [id])
+  technician       User?             @relation("RequestedTechnician", fields: [technician_id], references: [id])
+  repair_order     RepairOrder?   
+
+  @@map("appointments")
+}
+
+enum AppointmentStatus {
+  PENDING    
+  CONFIRMED   
+  CANCELLED   
+  COMPLETED 
+
+  @@map("appointment_status")
+}
+
+model RepairOrder {
+  id               Int               @id @default(autoincrement())
+  appointment_id   Int?              @unique 
+  customer_id      Int
+  vehicle_id       Int
+  receptionist_id  Int
+  technician_id    Int
+  status           RepairOrderStatus @default(IN_PROGRESS)
+  symptom_note     String?           @db.Text  
+  exterior_note    String?           @db.Text  
+  km_at_service    Int?            
+  result_note      String?           @db.Text  
+  payment_method   PaymentMethod?
+  voucher_id       Int?
+  discount_amount  Decimal           @default(0) @db.Decimal(15, 2)
+  total_amount     Decimal           @default(0) @db.Decimal(15, 2)
+  paid_at          DateTime?
+  created_at       DateTime          @default(now())
+  updated_at       DateTime          @updatedAt
+deleted_at          DateTime?
+  appointment      Appointment?      @relation(fields: [appointment_id], references: [id])
+  customer         Customer          @relation(fields: [customer_id], references: [id])
+  vehicle          Vehicle           @relation(fields: [vehicle_id], references: [id])
+  receptionist     User              @relation("Receptionist", fields: [receptionist_id], references: [id])
+  technician       User              @relation("Technician", fields: [technician_id], references: [id])
+  voucher          Voucher?          @relation(fields: [voucher_id], references: [id])
+  services         RepairOrderService[]
+  items            RepairOrderItem[]
+  warranties       Warranty[]
+  surcharge_items  SurchargeItem[]   
+  review           Review?
+
+  @@map("repair_orders")
+}
+
+enum RepairOrderStatus {
+  IN_PROGRESS     
+  PENDING_QUOTE   
+  PENDING_PARTS   
+  COMPLETED       
+  PAID            
+  CANCELLED      
+  @@map("repair_order_status")
+}
+
+enum PaymentMethod {
+  CASH            
+  QR_CODE        
+  BANK_TRANSFER 
+  ZALOPAY
+  MOMO
+  VNPAY
+  @@map("payment_method")
+}
+
+model RepairOrderService {
+  id              Int     @id @default(autoincrement())
+  repair_order_id Int
+  service_id      Int
+  applied_price   Decimal @db.Decimal(15, 2)
+  repair_order    RepairOrder @relation(fields: [repair_order_id], references: [id])
+  service         Service     @relation(fields: [service_id], references: [id])
+  @@map("repair_order_services")
+}
+
+model RepairOrderItem {
+  id              Int     @id @default(autoincrement())
+  repair_order_id Int
+  spare_part_id   Int
+  quantity        Int
+  unit_price      Decimal @db.Decimal(15, 2) 
+  selling_price   Decimal @db.Decimal(15, 2) 
+  warranty_months Int     @default(0)         
+  photo_urls      String? @db.Text           
+  repair_order    RepairOrder @relation(fields: [repair_order_id], references: [id])
+  spare_part      SparePart   @relation(fields: [spare_part_id], references: [id])
+  @@map("repair_order_items")
+}
+
+model SurchargeItem {
+  id              Int             @id @default(autoincrement())
+  repair_order_id Int
+  description     String          @db.VarChar(255)
+  estimated_price Decimal         @db.Decimal(15, 2)
+  status          SurchargeStatus @default(PENDING)
+  photo_urls      String?         @db.Text  
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+  deleted_at      DateTime?
+  repair_order    RepairOrder     @relation(fields: [repair_order_id], references: [id])
+
+  @@map("surcharge_items")
+}
+
+enum SurchargeStatus {
+  PENDING   
+  APPROVED  
+  REJECTED 
+
+  @@map("surcharge_status")
+}
+
+model Service {
+  id               Int      @id @default(autoincrement())
+  service_name     String   @db.VarChar(200)
+  description      String?  @db.Text
+  image_url        String?  @db.VarChar(500)
+  duration_minutes Int
+  is_active        Boolean  @default(true)
+  category_id      Int?
+  created_at       DateTime @default(now())
+  updated_at      DateTime @updatedAt
+  deleted_at       DateTime?
+
+  category          ServiceCategory?    @relation(fields: [category_id], references: [id])
+  prices            ServicePrice[]    
+  repair_order_services RepairOrderService[]
+  combo_services    ComboService[]
+
+  @@map("services")
+}
+
+model ServiceCategory {
+  id            Int       @id @default(autoincrement())
+  category_name String    @db.VarChar(100)
+  description   String?   @db.Text
+  image_url     String?   @db.VarChar(500)
+  is_active     Boolean   @default(true)
+  services      Service[]
+  @@map("service_categories")
+}
+
+model ServicePrice {
+  id           Int         @id @default(autoincrement())
+  service_id   Int
+  vehicle_type VehicleType
+  price        Decimal     @db.Decimal(15, 2)
+  service      Service     @relation(fields: [service_id], references: [id])
+  @@unique([service_id, vehicle_type])
+  @@map("service_prices")
+}
+
+model Combo {
+  id           Int      @id @default(autoincrement())
+  combo_name   String   @db.VarChar(200)
+  description  String?  @db.Text
+  image_url    String?  @db.VarChar(500)
+  combo_price  Decimal  @db.Decimal(15, 2)
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  deleted_at   DateTime? 
+  combo_services ComboService[]
+  @@map("combos")
+}
+
+model ComboService {
+  id         Int     @id @default(autoincrement())
+  combo_id   Int
+  service_id Int
+  combo      Combo   @relation(fields: [combo_id], references: [id])
+  service    Service @relation(fields: [service_id], references: [id])
+  @@unique([combo_id, service_id])
+  @@map("combo_services")
+}
+
+
+model SparePart {
+  id                 Int      @id @default(autoincrement())
+  part_number        String   @unique @db.VarChar(50)
+  part_name          String   @db.VarChar(200)
+  description        String?  @db.Text
+  stock_quantity     Int      @default(0)
+  min_stock_quantity Int      @default(5)  
+  cost_price         Decimal  @db.Decimal(15, 2) 
+  selling_price      Decimal  @db.Decimal(15, 2) 
+  unit               String   @default("cái") @db.VarChar(20) 
+  is_active          Boolean  @default(true)
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+  deleted_at         DateTime?
+  repair_order_items RepairOrderItem[]
+  stock_entries      StockEntry[]
+
+  @@map("spare_parts")
+}
+
+model StockEntry {
+  id             Int      @id @default(autoincrement())
+  spare_part_id  Int
+  quantity       Int                        
+  cost_price     Decimal  @db.Decimal(15, 2) 
+  supplier_note  String?  @db.VarChar(255)
+  created_by     Int                        
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+  deleted_at     DateTime?
+  spare_part     SparePart @relation(fields: [spare_part_id], references: [id])
+  created_by_user User     @relation(fields: [created_by], references: [id])
+
+  @@map("stock_entries")
+}
+
+
+model Warranty {
+  id              Int      @id @default(autoincrement())
+  repair_order_id Int
+  item_name       String   @db.VarChar(200)
+  warranty_note   String?  @db.Text        
+  start_date      DateTime @default(now())
+  end_date        DateTime
+  is_active       Boolean  @default(true)
+  repair_order    RepairOrder @relation(fields: [repair_order_id], references: [id])
+  @@map("warranties")
+}
+
+model Review {
+  id              Int      @id @default(autoincrement())
+  repair_order_id Int      @unique
+  customer_id     Int
+  rating          Int     
+  comment         String?  @db.Text
+  admin_reply     String?  @db.Text 
+  is_visible      Boolean  @default(true) 
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+  deleted_at      DateTime?
+  replied_at      DateTime?
+  repair_order    RepairOrder @relation(fields: [repair_order_id], references: [id])
+  customer        Customer    @relation(fields: [customer_id], references: [id])
+  @@map("reviews")
+}
+
+
+model Voucher {
+  id              Int           @id @default(autoincrement())
+  code            String        @unique @db.VarChar(50)
+  discount_type   DiscountType
+  discount_value  Decimal       @db.Decimal(15, 2)
+  max_discount    Decimal?      @db.Decimal(15, 2) // Mức giảm tối đa
+  min_order_value Decimal?      @db.Decimal(15, 2) // Hóa đơn tối thiểu để áp dụng
+  usage_limit     Int?        
+  used_count      Int           @default(0)
+  start_date      DateTime
+  end_date        DateTime
+  status          VoucherStatus @default(ACTIVE)
+  conditions_note String?       @db.Text // Mô tả điều kiện áp dụng
+  created_at      DateTime      @default(now())
+ updated_at      DateTime @updatedAt
+  deleted_at      DateTime?
+  repair_orders   RepairOrder[]
+
+  @@map("vouchers")
+}
+
+enum DiscountType {
+  PERCENTAGE  // Giảm theo %
+  FIXED       // Giảm số tiền cố định
+
+  @@map("discount_type")
+}
+
+enum VoucherStatus {
+  ACTIVE    // Đang hoạt động
+  EXPIRED   // Đã hết hạn
+  DISABLED  // Bị tắt thủ công
+
+  @@map("voucher_status")
+}
+
+// ============================================================
+// CMS - NỘI DUNG WEBSITE
+// ============================================================
+
+/// Bài viết Blog / hướng dẫn chăm sóc xe
+model BlogPost {
+  id           Int            @id @default(autoincrement())
+  title        String         @db.VarChar(300)
+  slug         String         @unique @db.VarChar(300)
+  content      String         @db.Text
+  thumbnail    String?        @db.VarChar(500)
+  status       BlogPostStatus @default(DRAFT)
+  category_id  Int?
+  created_by   Int?           // Mã Admin tạo bài
+  published_at DateTime?
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+  deleted_at      DateTime?
+
+  category     BlogCategory?  @relation(fields: [category_id], references: [id])
+
+  @@map("blog_posts")
+}
+
+/// Chuyên mục bài viết
+model BlogCategory {
+  id            Int        @id @default(autoincrement())
+  category_name String     @db.VarChar(100)
+  slug          String     @unique @db.VarChar(100)
+
+  posts         BlogPost[]
+
+  @@map("blog_categories")
+}
+
+enum BlogPostStatus {
+  DRAFT      // Bản nháp
+  PUBLISHED  // Đã đăng
+  HIDDEN     // Ẩn
+
+  @@map("blog_post_status")
+}
+
+/// Banner / Slider quảng cáo trên trang chủ
+model Banner {
+  id          Int      @id @default(autoincrement())
+  title       String?  @db.VarChar(200)
+  image_url   String   @db.VarChar(500)
+  link_url    String?  @db.VarChar(500)  // Đường dẫn khi click vào banner
+  sort_order  Int      @default(0)
+  is_active   Boolean  @default(true)
+  start_date  DateTime?
+  end_date    DateTime? // Banner tự ẩn khi hết hạn
+  created_at  DateTime @default(now())
+  updated_at   DateTime       @updatedAt
+  deleted_at      DateTime?
+
+  @@map("banners")
+}
+
+/// Trang tĩnh (Giới thiệu, Chính sách bảo hành, Hướng dẫn thanh toán)
+model StaticPage {
+  id         Int      @id @default(autoincrement())
+  slug       String   @unique @db.VarChar(100) // VD: "gioi-thieu", "chinh-sach-bao-hanh"
+  title      String   @db.VarChar(200)
+  content    String   @db.Text
+  updated_at DateTime @updatedAt
+  deleted_at      DateTime?
+
+  @@map("static_pages")
+}
+
+// ============================================================
+// CẤU HÌNH HỆ THỐNG
+// ============================================================
+
+/// Cấu hình chung của hệ thống (key-value store)
+model SystemConfig {
+  id          Int      @id @default(autoincrement())
+  config_key  String   @unique @db.VarChar(100)
+  config_value String  @db.Text
+  description String?  @db.VarChar(255)
+  updated_at  DateTime @updatedAt
+  deleted_at      DateTime?
+
+  @@map("system_configs")
+}
+
+/// Cấu hình sức chứa của ca làm việc
+model WorkShiftCapacity {
+  id          Int  @id @default(autoincrement())
+  day_of_week Int  // 0 = Chủ nhật, 1-6 = T2-T7
+  start_hour  Int  // Giờ bắt đầu (VD: 8)
+  end_hour    Int  // Giờ kết thúc (VD: 17)
+  max_vehicles Int // Số xe tối đa có thể tiếp nhận trong ca
+
+  @@map("work_shift_capacities")
+}
+
+// ============================================================
+// THÔNG BÁO
+// ============================================================
+
+/// Nhật ký thông báo gửi cho khách hàng (Zalo/Email/SMS)
+model Notification {
+  id           Int                @id @default(autoincrement())
+  customer_id  Int?
+  channel      NotificationChannel
+  type         NotificationType
+  recipient    String             @db.VarChar(255) // SĐT hoặc email người nhận
+  content      String             @db.Text
+  status       NotificationStatus @default(PENDING)
+  sent_at      DateTime?
+  created_at   DateTime           @default(now())
+  updated_at  DateTime @updatedAt
+  deleted_at      DateTime?
+  @@map("notifications")
+}
+
+enum NotificationChannel {
+  ZALO
+  EMAIL
+  SMS
+
+  @@map("notification_channel")
+}
+
+enum NotificationType {
+  APPOINTMENT_CONFIRMATION  // Xác nhận lịch hẹn
+  APPOINTMENT_REMINDER      // Nhắc lịch hẹn
+  REPAIR_COMPLETED          // Báo hoàn thành sửa chữa
+  SURCHARGE_APPROVAL        // Duyệt báo giá phát sinh
+  MAINTENANCE_REMINDER      // Nhắc bảo dưỡng định kỳ
+  OIL_CHANGE_REMINDER       // Nhắc thay nhớt
+  THANK_YOU                 // Cảm ơn sau dịch vụ
+
+  @@map("notification_type")
+}
+
+enum NotificationStatus {
+  PENDING   // Chờ gửi
+  SENT      // Đã gửi
+  FAILED    // Gửi thất bại
+
+  @@map("notification_status")
+}

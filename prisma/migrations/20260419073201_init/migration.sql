@@ -1,0 +1,174 @@
+-- CreateTable
+CREATE TABLE "ROLE" (
+    "id" SERIAL NOT NULL,
+    "role_name" VARCHAR(50) NOT NULL,
+
+    CONSTRAINT "ROLE_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "USERS" (
+    "id" SERIAL NOT NULL,
+    "username" VARCHAR(50) NOT NULL,
+    "password_hash" VARCHAR(255) NOT NULL,
+    "fullname" VARCHAR(100) NOT NULL,
+    "phone" VARCHAR(15) NOT NULL,
+    "email" VARCHAR(255) NOT NULL,
+    "role_id" INTEGER NOT NULL,
+    "is_active" BOOLEAN NOT NULL,
+    "last_login" TIMESTAMP,
+    "create_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "USERS_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "CUSTOMERS" (
+    "id" SERIAL NOT NULL,
+    "phone" VARCHAR(15) NOT NULL,
+    "customer_name" VARCHAR(100) NOT NULL,
+    "address" TEXT,
+    "total_spent" DECIMAL(15,2),
+
+    CONSTRAINT "CUSTOMERS_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "VEHICLE" (
+    "id" SERIAL NOT NULL,
+    "license_plate" VARCHAR(20) NOT NULL,
+    "brand" VARCHAR(50) NOT NULL,
+    "vehicle_type" VARCHAR(20) NOT NULL,
+    "model" VARCHAR(100),
+    "current_km" INTEGER,
+    "customer_id" INTEGER NOT NULL,
+
+    CONSTRAINT "VEHICLE_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "APPOINTMENT" (
+    "id" SERIAL NOT NULL,
+    "appoinment_time" TIMESTAMP NOT NULL,
+    "status" VARCHAR(20) NOT NULL,
+    "customer_id" INTEGER NOT NULL,
+    "vehicle_id" INTEGER,
+    "technician_id" INTEGER,
+
+    CONSTRAINT "APPOINTMENT_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "REPAIR_ORDERS" (
+    "id" SERIAL NOT NULL,
+    "appointment_id" INTEGER,
+    "customer_id" INTEGER NOT NULL,
+    "vehicle_id" INTEGER NOT NULL,
+    "receptionist_id" INTEGER NOT NULL,
+    "technician_id" INTEGER NOT NULL,
+    "status" VARCHAR(30) NOT NULL,
+    "total_amount" DECIMAL(15,2) NOT NULL,
+
+    CONSTRAINT "REPAIR_ORDERS_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "SERVICE" (
+    "id" SERIAL NOT NULL,
+    "service_name" VARCHAR(200) NOT NULL,
+    "duration_minutes" INTEGER NOT NULL,
+
+    CONSTRAINT "SERVICE_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "SPARE_PARTS" (
+    "id" SERIAL NOT NULL,
+    "part_number" VARCHAR(50) NOT NULL,
+    "part_name" VARCHAR(200) NOT NULL,
+    "stock_quantity" INTEGER NOT NULL,
+    "selling_price" DECIMAL(15,2) NOT NULL,
+
+    CONSTRAINT "SPARE_PARTS_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "REPAIR_ORDERS_SERVICES" (
+    "id" SERIAL NOT NULL,
+    "repair_order_id" INTEGER NOT NULL,
+    "service_id" INTEGER NOT NULL,
+    "applied_price" DECIMAL(15,2) NOT NULL,
+
+    CONSTRAINT "REPAIR_ORDERS_SERVICES_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "REPAIR_ORDERS_ITEMS" (
+    "id" SERIAL NOT NULL,
+    "repair_order_id" INTEGER NOT NULL,
+    "spare_part_id" INTEGER NOT NULL,
+    "quantity" INTEGER NOT NULL,
+    "unit_price" DECIMAL(15,2) NOT NULL,
+
+    CONSTRAINT "REPAIR_ORDERS_ITEMS_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "USERS_username_key" ON "USERS"("username");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "USERS_phone_key" ON "USERS"("phone");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "USERS_email_key" ON "USERS"("email");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "CUSTOMERS_phone_key" ON "CUSTOMERS"("phone");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "VEHICLE_license_plate_key" ON "VEHICLE"("license_plate");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "SPARE_PARTS_part_number_key" ON "SPARE_PARTS"("part_number");
+
+-- AddForeignKey
+ALTER TABLE "USERS" ADD CONSTRAINT "USERS_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "ROLE"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "VEHICLE" ADD CONSTRAINT "VEHICLE_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "CUSTOMERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "APPOINTMENT" ADD CONSTRAINT "APPOINTMENT_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "CUSTOMERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "APPOINTMENT" ADD CONSTRAINT "APPOINTMENT_vehicle_id_fkey" FOREIGN KEY ("vehicle_id") REFERENCES "VEHICLE"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "APPOINTMENT" ADD CONSTRAINT "APPOINTMENT_technician_id_fkey" FOREIGN KEY ("technician_id") REFERENCES "USERS"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS" ADD CONSTRAINT "REPAIR_ORDERS_appointment_id_fkey" FOREIGN KEY ("appointment_id") REFERENCES "APPOINTMENT"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS" ADD CONSTRAINT "REPAIR_ORDERS_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "CUSTOMERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS" ADD CONSTRAINT "REPAIR_ORDERS_vehicle_id_fkey" FOREIGN KEY ("vehicle_id") REFERENCES "VEHICLE"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS" ADD CONSTRAINT "REPAIR_ORDERS_receptionist_id_fkey" FOREIGN KEY ("receptionist_id") REFERENCES "USERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS" ADD CONSTRAINT "REPAIR_ORDERS_technician_id_fkey" FOREIGN KEY ("technician_id") REFERENCES "USERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS_SERVICES" ADD CONSTRAINT "REPAIR_ORDERS_SERVICES_repair_order_id_fkey" FOREIGN KEY ("repair_order_id") REFERENCES "REPAIR_ORDERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS_SERVICES" ADD CONSTRAINT "REPAIR_ORDERS_SERVICES_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "SERVICE"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS_ITEMS" ADD CONSTRAINT "REPAIR_ORDERS_ITEMS_repair_order_id_fkey" FOREIGN KEY ("repair_order_id") REFERENCES "REPAIR_ORDERS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "REPAIR_ORDERS_ITEMS" ADD CONSTRAINT "REPAIR_ORDERS_ITEMS_spare_part_id_fkey" FOREIGN KEY ("spare_part_id") REFERENCES "SPARE_PARTS"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
